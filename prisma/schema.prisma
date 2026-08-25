@@ -1,0 +1,230 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PetSex {
+  MALE
+  FEMALE
+  UNKNOWN
+}
+
+enum PetStatus {
+  SAFE
+  LOST
+}
+
+enum ReportStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum FoundReportStatus {
+  OPEN
+  RESOLVED
+}
+
+enum ReportedEntityType {
+  LOST_REPORT
+  FOUND_REPORT
+  SIGHTING
+}
+
+enum ContentReportStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  fullName     String
+  email        String      @unique
+  passwordHash String
+  phone        String?
+  avatarUrl    String?
+  role         UserRole    @default(USER)
+
+  resetCodeHash      String?
+  resetCodeExpiresAt DateTime?
+  resetAttempts      Int       @default(0)
+
+  lastLatitude   Decimal?  @db.Decimal(9,6)
+  lastLongitude  Decimal?  @db.Decimal(9,6)
+  lastLocationAt DateTime?
+
+  pets          Pet[]
+  reports       LostReport[]
+  sightings     Sighting[]
+  devices       DeviceToken[]
+  notifications Notification[]
+  foundReports  FoundReport[]
+  contentReports ContentReport[]
+
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Pet {
+  id              String      @id @default(cuid())
+
+  ownerId         String
+  owner           User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  name            String
+  species         String
+  breed           String?
+  sex             PetSex
+  birthDate       DateTime?
+  color           String?
+  description     String?
+
+  imageUrls       String[]    @default([])
+
+  status          PetStatus   @default(SAFE)
+  deletedAt       DateTime?
+
+  reports         LostReport[]
+
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model LostReport {
+  id              String        @id @default(cuid())
+
+  ownerId         String
+  owner           User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  petId           String
+  pet             Pet           @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  latitude        Decimal       @db.Decimal(9,6)
+  longitude       Decimal       @db.Decimal(9,6)
+
+  address         String?
+
+  description     String?
+
+  reward          Float?
+
+  contactPhone    String
+
+  imageUrls       String[]      @default([])
+
+  lostAt          DateTime
+
+  status          ReportStatus  @default(ACTIVE)
+
+  sightings       Sighting[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Sighting {
+  id              String      @id @default(cuid())
+
+  reportId        String
+  report          LostReport  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id])
+
+  latitude        Decimal     @db.Decimal(9,6)
+  longitude       Decimal     @db.Decimal(9,6)
+  address         String?
+
+  description     String?
+  contactPhone    String?
+
+  imageUrl        String?
+
+  seenAt          DateTime    @default(now())
+
+  createdAt       DateTime    @default(now())
+}
+
+model FoundReport {
+  id              String            @id @default(cuid())
+
+  reporterId      String
+  reporter        User              @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  species         String
+  color           String?
+  animalCondition String
+  description     String?
+
+  latitude        Decimal           @db.Decimal(9,6)
+  longitude       Decimal           @db.Decimal(9,6)
+  address         String?
+
+  contactPhone    String
+  imageUrls       String[]          @default([])
+
+  status          FoundReportStatus @default(OPEN)
+  foundAt         DateTime
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model ContentReport {
+  id          String               @id @default(cuid())
+
+  reporterId  String
+  reporter    User                 @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  entityType  ReportedEntityType
+  entityId    String
+
+  reason      String
+
+  status      ContentReportStatus  @default(PENDING)
+  reviewedAt  DateTime?
+
+  createdAt   DateTime             @default(now())
+}
+
+model DeviceToken {
+  id          String    @id @default(cuid())
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token       String    @unique
+
+  platform    String
+
+  createdAt   DateTime  @default(now())
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  body        String
+  data        Json?
+
+  read        Boolean   @default(false)
+
+  createdAt   DateTime  @default(now())
+}
